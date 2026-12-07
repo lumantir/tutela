@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/lumantir/.github/main/assets/olho.gif" width="88" alt="Lumantir"></p>
+
 <h1 align="center">Tutela</h1>
 <p align="center"><b>An AI may use your browser. Under guard.</b><br>Your rules between an AI agent and your Chrome, by Lumantir.</p>
 <p align="center"><a href="README.pt.md">Leia em português</a> · <a href="MANIFESTO.md">Manifesto</a> · <a href="bench/results.md">Live test</a></p>

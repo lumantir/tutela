@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/lumantir/.github/main/assets/olho.gif" width="88" alt="Lumantir"></p>
+
 <h1 align="center">Tutela</h1>
 <p align="center"><b>A IA pode usar o seu navegador. Sob tutela.</b><br>As suas regras entre um agente de IA e o seu Chrome, da Lumantir.</p>
 <p align="center"><a href="README.md">Read in English</a> · <a href="MANIFESTO.pt.md">Manifesto</a> · <a href="bench/results.md">Teste ao vivo</a></p>
