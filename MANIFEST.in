@@ -1,0 +1,3 @@
+include README.pt.md MANIFESTO.md MANIFESTO.pt.md
+include tests/fake_browser.py
+recursive-include examples *

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Navegador com Tutela",
+    "description": "Permite que o agente veja e use o seu Google Chrome aberto (abas, cliques, digitação, capturas de tela) dentro das suas regras: sites permitidos e bloqueados, o seu sim antes de ações arriscadas e um diário encadeado. Requer `pip install tutela`, Chrome 144+ com depuração remota ativada em chrome://inspect/#remote-debugging e Node.js. As regras ficam em ~/.tutela/rules.toml (rode `tutela init`). Quando o agente pede algo arriscado, uma janela da Tutela aparece na sua tela; sem resposta, é não."
+  }
+}

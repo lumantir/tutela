@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tutela"
+version = "0.1.0"
+description = "An AI may use your browser, under guard: allowed sites, blocked sites, a person's yes before risky actions, and a hash-chained journal, in front of the Chrome DevTools MCP server."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Lumantir", email = "contact@lumantir.com" }]
+keywords = ["mcp", "browser", "chrome", "ai-agents", "security", "prompt-injection", "permissions", "audit"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Security",
+  "Topic :: Internet :: WWW/HTTP :: Browsers",
+  "Intended Audience :: Developers",
+]
+dependencies = ["tomli>=2.0; python_version < '3.11'"]
+
+[project.urls]
+Homepage = "https://github.com/lumantir/tutela"
+Issues = "https://github.com/lumantir/tutela/issues"
+Donate = "https://lumantir.com/en/donate/"
+
+[project.scripts]
+tutela = "tutela.cli:main"
+
+[tool.setuptools]
+packages = ["tutela"]

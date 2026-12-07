@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tutela 浏览器",
+    "description": "让智能体在你的规则下查看和使用正在运行的 Google Chrome（标签页、点击、输入、截图）：允许和屏蔽的网站、高风险操作前需你确认、以及哈希链日志。需要 `pip install tutela`、在 chrome://inspect/#remote-debugging 启用远程调试的 Chrome 144+ 以及 Node.js。规则位于 ~/.tutela/rules.toml（运行 `tutela init`）。当智能体请求高风险操作时，屏幕上会出现 Tutela 窗口；不回答即为拒绝。"
+  }
+}

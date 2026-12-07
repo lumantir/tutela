@@ -1,0 +1,11 @@
+{
+  "name": "@lumantir/tutela-dsh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tutela for DeepSeek Harness: the agent uses your Chrome under your rules.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
+  "files": ["cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

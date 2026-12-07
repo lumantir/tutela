@@ -1,0 +1,4 @@
+# ~/.codex/config.toml
+[mcp_servers.browser]
+command = "tutela"
+args = ["run"]

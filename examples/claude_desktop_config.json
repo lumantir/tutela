@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "browser": {
+      "command": "tutela",
+      "args": ["run"]
+    }
+  }
+}

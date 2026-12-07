@@ -1,0 +1,24 @@
+# Tutela rules: what an AI agent may do in your browser.
+# Nothing a web page says can change this file. Edit it, then run `tutela check`.
+
+[sites]
+# Sites the agent may open and use without asking. A domain also covers its subdomains.
+allow = []                 # e.g. ["github.com", "wikipedia.org"]
+# Sites the agent may never open, read or touch.
+deny = []                  # e.g. ["mybank.com", "mail.google.com"]
+# Sites where every action (click, type, submit) waits for your yes.
+ask = []                   # e.g. ["linkedin.com"]
+# Any other site: "ask" the first time it is opened in a session, "allow", or "deny".
+unknown = "ask"
+
+[tools]
+# Tools that always wait for your yes: running code in a page, sending files from your disk...
+ask = ["evaluate_script", "set_logpoints", "upload_file", "emulate", "take_heapsnapshot", "screencast_start"]
+# Tools the agent will not even see.
+deny = []
+# Writing screenshots, traces or responses to files on your disk waits for your yes.
+ask_on_file_write = true
+
+[confirm]
+# How long Tutela waits for an answer. No answer means no.
+timeout = 120

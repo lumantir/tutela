@@ -1,0 +1,13 @@
+# Requires `pip install tutela` (Python 3.10+) and Chrome 144+ with remote debugging enabled
+# at chrome://inspect/#remote-debugging. Rules: ~/.tutela/rules.toml (create with `tutela init`).
+- insert:
+    - id: tutela-browser
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: chrome
+        transport: stdio
+        command: tutela
+        args: ['run']
+        toolCallTimeoutMs: 180000
+        startupTimeoutMs: 180000
+        failOnStartupError: true
