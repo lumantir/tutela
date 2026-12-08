@@ -4,4 +4,4 @@ A small proxy between any MCP client and the Chrome DevTools MCP server. It chec
 browser action against rules you write: which sites, which tools, what needs a person.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

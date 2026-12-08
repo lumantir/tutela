@@ -1,5 +1,3 @@
-<p align="center"><img src="https://raw.githubusercontent.com/lumantir/.github/main/assets/olho.gif" width="88" alt="Lumantir"></p>
-
 <h1 align="center">Tutela</h1>
 <p align="center"><b>An AI may use your browser. Under guard.</b><br>Your rules between an AI agent and your Chrome, by Lumantir.</p>
 <p align="center"><a href="README.pt.md">Leia em português</a> · <a href="MANIFESTO.md">Manifesto</a> · <a href="bench/results.md">Live test</a></p>
@@ -75,6 +73,34 @@ To guard a different command, put it after `--`: `tutela run -- npx -y chrome-de
 The agent is told why it was stopped, and told not to work around it. The rule lives outside the model, so no web
 page can argue with it.
 
+## Let it work on its own
+
+Asking every time gets tiring. `[autonomy]` in the rules lets you say yes **once**:
+
+```toml
+[autonomy]
+level = "session"      # "ask" (default) · "session": one yes, then it works on its own · "free": no questions
+minutes = 0            # end a session grant after this many minutes (0 = when the session ends)
+keep_asking = []       # tools that keep asking even then, e.g. ["upload_file"]
+internal_pages = false # chrome:// and file:// pages keep asking unless this is true
+```
+
+Or per launch, without touching the file: `tutela run --autonomy session`.
+
+With `session`, the first time something needs you, Tutela asks **one** broad question: what the AI may do on its own,
+what is still blocked, what still asks. If you say yes, it stops asking until the session ends. If you say no, it goes
+back to asking about each action. With `free` there is no question at all. Either way:
+
+- **Blocked sites stay blocked.** They are refused, never asked about. A click that lands on one still has its
+  content withheld.
+- **Chrome's own pages and local files still ask** (`chrome://settings/passwords`, `file:///...`), and so does a page
+  Tutela cannot identify, because it could be a blocked site. Turn the first on with `internal_pages = true`.
+- **Everything goes to the journal**, as `granted`, so you can see afterwards what it did on its own.
+- **`tutela stop` takes it back at once.** The AI asks again, and a `session` grant has to be given anew.
+
+The question says plainly when **no site is blocked**: a session grant then reaches anything you are logged into,
+such as your bank and e-mail. Put those in `sites.deny` before you say yes.
+
 ## The live test
 
 [`bench/live_chrome.py`](bench/live_chrome.py) drives a real Chrome through the real Chrome DevTools MCP server, with
@@ -94,7 +120,7 @@ Tutela in between, and answers Tutela's questions itself. First run, on Windows,
 Refused calls answer in under 25 ms. Calls that go through cost one extra page-list round trip to the browser before
 and after, a few tens of milliseconds. Full output: [`bench/results.md`](bench/results.md).
 
-Tests without a browser (34, a fake server that answers like the real one): `python -m unittest discover -s tests`.
+Tests without a browser (67, a fake server that answers like the real one): `python -m unittest discover -s tests`.
 
 ## What it does not do
 
@@ -112,15 +138,19 @@ Tests without a browser (34, a fake server that answers like the real one): `pyt
   else now and then.
 - **Asking needs a way to ask.** With no elicitation in the client and no desktop for the window, every question is
   answered no.
+- **In autonomy, a harmful action on an allowed site is allowed.** A grant answers questions; it does not judge
+  what the AI does with the sites you left open. It is the right mode for sites you trust and a narrow `deny` list,
+  not for a browser where everything is open and everything is logged in.
 
 ## Commands
 
 ```
-tutela run [--rules FILE] [--journal FILE] [--confirm auto|elicit|dialog|deny] [-- <server command>]
+tutela run [--rules FILE] [--journal FILE] [--confirm auto|elicit|dialog|deny] [--autonomy ask|session|free] [-- <server command>]
 tutela init [PATH] [--force]     # starter rules
 tutela check [--rules FILE]      # the rules, in words
 tutela log [-n 20]               # latest journal entries
 tutela verify                    # check the hash chain
+tutela stop                      # take autonomy back now: the AI asks again
 ```
 
 Rules are read from `--rules`, then `./tutela.toml`, then `~/.tutela/rules.toml` (change the folder with

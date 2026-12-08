@@ -21,7 +21,8 @@
 7. **Código e arquivos esperam uma pessoa.** Rodar um script numa página e enviar um arquivo do seu disco são sempre
    decisão sua.
 
-8. **Silêncio é não.** Sem resposta, sem janela, sem tempo: a ação não acontece.
+8. **Silêncio é não.** Sem resposta, sem janela, sem tempo: a ação não acontece. Um sim pode ser dado uma só vez, em
+   palavras claras, para a sessão inteira, e retirado a qualquer momento.
 
 9. **O que você digitou não fica guardado.** O diário registra que algo foi digitado, nunca o quê.
 

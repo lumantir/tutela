@@ -15,11 +15,12 @@ import sys
 _DIALOG = r"""
 import os, sys, tkinter as tk
 msg = os.environ["TUTELA_MSG"]; timeout = int(float(os.environ.get("TUTELA_TIMEOUT", "120")))
+heading = os.environ.get("TUTELA_HEADING", "The agent wants to:"); ok_label = os.environ.get("TUTELA_ALLOW", "Allow once")
 root = tk.Tk(); root.title("Tutela - an AI agent is asking"); root.attributes("-topmost", True)
 root.configure(bg="#0F0E0D"); root.resizable(False, False)
 result = {"ok": False}
 tk.Label(root, text="TUTELA", fg="#A6A39C", bg="#0F0E0D", font=("Segoe UI", 9, "bold")).pack(anchor="w", padx=18, pady=(14, 0))
-tk.Label(root, text="The agent wants to:", fg="#F0A019", bg="#0F0E0D", font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(6, 2))
+tk.Label(root, text=heading, fg="#F0A019", bg="#0F0E0D", font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=18, pady=(6, 2))
 tk.Label(root, text=msg, fg="#F4F1EB", bg="#0F0E0D", font=("Segoe UI", 10), justify="left", wraplength=520).pack(anchor="w", padx=18)
 left = tk.StringVar()
 tk.Label(root, textvariable=left, fg="#8F8A80", bg="#0F0E0D", font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(10, 0))
@@ -27,7 +28,7 @@ row = tk.Frame(root, bg="#0F0E0D"); row.pack(fill="x", padx=18, pady=14)
 def done(ok):
     result["ok"] = ok; root.destroy()
 tk.Button(row, text="Deny", width=12, command=lambda: done(False)).pack(side="right", padx=(8, 0))
-tk.Button(row, text="Allow once", width=12, bg="#F0A019", command=lambda: done(True)).pack(side="right")
+tk.Button(row, text=ok_label, width=18, bg="#F0A019", command=lambda: done(True)).pack(side="right")
 root.protocol("WM_DELETE_WINDOW", lambda: done(False))
 def tick(n=[timeout]):
     if n[0] <= 0:
@@ -48,9 +49,14 @@ def dialog_available() -> bool:
     return True
 
 
-def ask_dialog(message: str, timeout: float) -> tuple[bool, str]:
+def ask_dialog(message: str, timeout: float, heading: str | None = None,
+               allow_label: str | None = None) -> tuple[bool, str]:
     """Show a window. Returns (approved, how)."""
     env = dict(os.environ, TUTELA_MSG=message, TUTELA_TIMEOUT=str(timeout))
+    if heading:
+        env["TUTELA_HEADING"] = heading
+    if allow_label:
+        env["TUTELA_ALLOW"] = allow_label
     try:
         proc = subprocess.run([sys.executable, "-c", _DIALOG], env=env, timeout=timeout + 15,
                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

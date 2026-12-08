@@ -1,5 +1,3 @@
-<p align="center"><img src="https://raw.githubusercontent.com/lumantir/.github/main/assets/olho.gif" width="88" alt="Lumantir"></p>
-
 <h1 align="center">Tutela</h1>
 <p align="center"><b>A IA pode usar o seu navegador. Sob tutela.</b><br>As suas regras entre um agente de IA e o seu Chrome, da Lumantir.</p>
 <p align="center"><a href="README.md">Read in English</a> · <a href="MANIFESTO.pt.md">Manifesto</a> · <a href="bench/results.md">Teste ao vivo</a></p>
@@ -75,6 +73,36 @@ Para proteger outro comando, coloque-o depois de `--`: `tutela run -- npx -y chr
 O agente fica sabendo por que foi parado, e é orientado a não contornar. A regra mora fora do modelo, onde nenhuma
 página consegue discutir com ela.
 
+## Deixe trabalhar sozinha
+
+Perguntar toda hora cansa. O `[autonomy]` nas regras deixa você dizer sim **uma vez**:
+
+```toml
+[autonomy]
+level = "session"      # "ask" (padrão) · "session": um sim, e ela trabalha sozinha · "free": nenhuma pergunta
+minutes = 0            # encerra a autorização da sessão depois de tantos minutos (0 = quando a sessão acabar)
+keep_asking = []       # ferramentas que continuam perguntando mesmo assim, ex.: ["upload_file"]
+internal_pages = false # páginas chrome:// e file:// continuam perguntando, a menos que seja true
+```
+
+Ou por execução, sem mexer no arquivo: `tutela run --autonomy session`.
+
+Com `session`, na primeira vez que algo precisar de você a Tutela faz **uma** pergunta ampla: o que a IA pode fazer
+sozinha, o que continua bloqueado, o que ainda pergunta. Se você disser sim, ela para de perguntar até a sessão acabar.
+Se disser não, volta a perguntar de cada ação. Com `free` não há pergunta nenhuma. Nos dois casos:
+
+- **Sites bloqueados continuam bloqueados.** São recusados, nunca perguntados. Um clique que cai num deles continua
+  tendo o conteúdo retido.
+- **Páginas internas do Chrome e arquivos locais continuam perguntando** (`chrome://settings/passwords`,
+  `file:///...`), assim como uma página que a Tutela não consegue identificar, porque ela poderia ser um site
+  bloqueado. Ligue a primeira com `internal_pages = true`.
+- **Tudo vai para o diário**, como `granted`, para você ver depois o que ela fez sozinha.
+- **`tutela stop` tira tudo de volta na hora.** A IA volta a perguntar, e a autorização de `session` precisa ser dada
+  de novo.
+
+A pergunta avisa com todas as letras quando **nenhum site está bloqueado**: a autorização da sessão alcança então
+tudo em que você está logado, como o banco e o e-mail. Coloque esses em `sites.deny` antes de dizer sim.
+
 ## O teste ao vivo
 
 [`bench/live_chrome.py`](bench/live_chrome.py) controla um Chrome de verdade pelo servidor Chrome DevTools MCP de
@@ -94,7 +122,7 @@ verdade, com a Tutela no meio, e responde ele mesmo às perguntas da Tutela. Pri
 Chamadas recusadas respondem em menos de 25 ms. As que passam custam uma consulta extra à lista de páginas, antes e
 depois, algumas dezenas de milissegundos. Saída completa: [`bench/results.md`](bench/results.md).
 
-Testes sem navegador (34, com um servidor falso que responde como o real): `python -m unittest discover -s tests`.
+Testes sem navegador (67, com um servidor falso que responde como o real): `python -m unittest discover -s tests`.
 
 ## O que ela não faz
 
@@ -112,15 +140,19 @@ Testes sem navegador (34, com um servidor falso que responde como o real): `pyth
   (`tutela verify`) para outro lugar.
 - **Perguntar exige um jeito de perguntar.** Sem elicitation no cliente e sem área de trabalho para a janela, toda
   pergunta é respondida com não.
+- **Em autonomia, uma ação nociva num site permitido é permitida.** A autorização responde perguntas; não julga o que
+  a IA faz nos sites que você deixou abertos. É o modo certo para sites em que você confia e uma lista `deny` enxuta,
+  não para um navegador onde tudo está aberto e tudo está logado.
 
 ## Comandos
 
 ```
-tutela run [--rules ARQUIVO] [--journal ARQUIVO] [--confirm auto|elicit|dialog|deny] [-- <comando do servidor>]
+tutela run [--rules ARQUIVO] [--journal ARQUIVO] [--confirm auto|elicit|dialog|deny] [--autonomy ask|session|free] [-- <comando do servidor>]
 tutela init [CAMINHO] [--force]  # regras iniciais
 tutela check [--rules ARQUIVO]   # as regras, em palavras
 tutela log [-n 20]               # últimas entradas do diário
 tutela verify                    # confere a corrente de hashes
+tutela stop                      # tira a autonomia agora: a IA volta a perguntar
 ```
 
 As regras são lidas de `--rules`, depois `./tutela.toml`, depois `~/.tutela/rules.toml` (mude a pasta com

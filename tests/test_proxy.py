@@ -26,15 +26,16 @@ timeout = 5
 
 
 class Session:
-    def __init__(self, tmp: Path, confirm="deny", elicit_answer=None):
+    def __init__(self, tmp: Path, confirm="deny", elicit_answer=None, rules_text=None, extra=()):
         self.log = tmp / "browser.log"
         self.journal = tmp / "journal.jsonl"
         rules = tmp / "rules.toml"
-        rules.write_text(RULES, encoding="utf-8")
+        rules.write_text(rules_text or RULES, encoding="utf-8")
+        self.tmp = tmp
         env = dict(os.environ, PYTHONPATH=str(ROOT), TUTELA_HOME=str(tmp))
         self.p = subprocess.Popen(
             [sys.executable, "-m", "tutela", "run", "--rules", str(rules), "--journal", str(self.journal),
-             "--confirm", confirm, "--", sys.executable, str(HERE / "fake_browser.py"), str(self.log)],
+             "--confirm", confirm, *extra, "--", sys.executable, str(HERE / "fake_browser.py"), str(self.log)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
         self.elicit_answer = elicit_answer
         self.asked = []

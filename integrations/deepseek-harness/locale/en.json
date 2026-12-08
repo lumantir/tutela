@@ -1,6 +1,6 @@
 {
-  "meta": {
-    "title": "Tutela browser",
-    "description": "Lets the agent see and use your running Google Chrome (tabs, clicks, typing, screenshots) under your rules: allowed and blocked sites, your yes before risky actions, and a hash-chained journal. Requires `pip install tutela`, Chrome 144+ with remote debugging enabled at chrome://inspect/#remote-debugging, and Node.js. Rules live in ~/.tutela/rules.toml (run `tutela init`). When the agent asks for something risky, a Tutela window appears on your screen; no answer means no."
-  }
+    "meta":  {
+                 "title":  "Tutela browser",
+                 "description":  "Lets the agent see and use your running Google Chrome (tabs, clicks, typing, screenshots) under your rules: allowed and blocked sites, your yes before risky actions, and a hash-chained journal. Requires `pip install tutela`, Chrome 144+ with remote debugging enabled at chrome://inspect/#remote-debugging, and Node.js. Rules live in ~/.tutela/rules.toml (run `tutela init`). When the agent asks for something risky, a Tutela window appears on your screen; no answer means no. To stop being asked every time, run it with --autonomy session (one yes for the whole session)."
+             }
 }

@@ -1,4 +1,4 @@
-"""Command line: tutela run | init | check | log | verify."""
+"""Command line: tutela run | init | check | log | verify | stop."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .autonomy import write_stop
 from .journal import Journal, tail, verify
 from .proxy import Proxy, default_server
 from .rules import STARTER, Rules, RulesError, home
@@ -19,6 +20,8 @@ def _journal_path(arg: str | None) -> Path:
 
 def cmd_run(a) -> int:
     rules = Rules.load(a.rules)
+    if a.autonomy:
+        rules.autonomy.level = a.autonomy
     server = a.server or default_server()
     proxy = Proxy(rules, server, Journal(_journal_path(a.journal)), confirm=a.confirm)
     return proxy.run()
@@ -48,6 +51,13 @@ def cmd_log(a) -> int:
     return 0
 
 
+def cmd_stop(a) -> int:
+    path = write_stop()
+    print(f"Autonomy taken back ({path}). Sessions that were running on their own ask again, "
+          "and a `session` grant has to be given anew.")
+    return 0
+
+
 def cmd_verify(a) -> int:
     ok, message, _ = verify(_journal_path(a.journal))
     print(("OK  " if ok else "BROKEN  ") + message)
@@ -70,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--journal", help="journal file (default: ~/.tutela/journal.jsonl)")
     r.add_argument("--confirm", choices=["auto", "elicit", "dialog", "deny"], default="auto",
                    help="how to ask a person (default: in the client if it can, else a window, else no)")
+    r.add_argument("--autonomy", choices=["ask", "session", "free"],
+                   help="override [autonomy] level in the rules: ask every time, ask once per session, or never ask")
     r.set_defaults(func=cmd_run)
 
     i = sub.add_parser("init", help="write a starter rules file")
@@ -85,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     l.add_argument("--journal")
     l.add_argument("-n", type=int, default=20)
     l.set_defaults(func=cmd_log)
+
+    s = sub.add_parser("stop", help="take autonomy back now: the AI asks again")
+    s.set_defaults(func=cmd_stop)
 
     v = sub.add_parser("verify", help="check the journal's hash chain")
     v.add_argument("--journal")

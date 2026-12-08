@@ -19,7 +19,8 @@
 7. **Code and files wait for a person.** Running a script in a page and sending a file from your disk are always your
    call.
 
-8. **Silence means no.** No answer, no window, no time left: the action does not happen.
+8. **Silence means no.** No answer, no window, no time left: the action does not happen. A yes can be given once, in
+   plain words, for the whole session, and taken back at any moment.
 
 9. **What you typed is not kept.** The journal records that something was typed, never what.
 

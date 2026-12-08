@@ -18,6 +18,7 @@ import sys
 import threading
 
 from . import ask
+from .autonomy import Autonomy, grant_question
 from .guard import Decision, Guard, _destination
 from .journal import Journal
 from .rules import READ_TOOLS, Rules
@@ -69,6 +70,7 @@ class Proxy:
                  confirm: str = "auto", log=None):
         self.rules = rules
         self.guard = Guard(rules)
+        self.autonomy = Autonomy(rules.autonomy)
         self.server_cmd = server_cmd
         self.journal = journal
         self.confirm_mode = confirm
@@ -134,6 +136,10 @@ class Proxy:
                                       stderr=None, env=env)
         threading.Thread(target=self._server_loop, daemon=True).start()
         self.log(f"guarding {' '.join(self.server_cmd)} with {self.rules.source}; journal {self.journal.path}")
+        if self.autonomy.level != "ask":
+            self.log(f"autonomy: {self.autonomy.level} ("
+                     + ("no questions" if self.autonomy.level == "free" else "one question, then on its own")
+                     + "); blocked sites stay blocked; `tutela stop` takes it back")
         try:
             for raw in self._client_in:
                 if not raw.strip():
@@ -280,10 +286,10 @@ class Proxy:
             decision = self.guard.decide(tool, args, page_url)
             outcome, how = decision.action, ""
             if decision.action == "ask":
-                ok, how = self._confirm(decision)
+                ok, how = self._resolve_ask(tool, decision)
                 if ok:
                     self.guard.approved(decision)
-                outcome = "approved" if ok else "declined"
+                outcome = ("granted" if how.startswith("autonomy") else "approved") if ok else "declined"
         except Exception as exc:  # the guard failing must never let a call through
             decision, outcome, how = Decision("deny", f"Tutela error: {exc}"), "deny", ""
         host = self.rules.site_of(page_url)[1] if page_url else None
@@ -291,8 +297,8 @@ class Proxy:
         if dest:
             host = self.rules.site_of(dest)[1] or dest
         self.journal.write(tool=tool, args=args, page=host or page_url, decision=outcome,
-                           reason=decision.reason or None, asked=decision.questions or None, how=how or None)
-        if outcome in ("allow", "approved"):
+                           reason=decision.reason or None, asked=decision.labels or None, how=how or None)
+        if outcome in ("allow", "approved", "granted"):
             self._forwarded[json.dumps(msg["id"])] = (tool, page_id)
             self._to_server(msg)
             return
@@ -308,29 +314,69 @@ class Proxy:
                          "result": {"content": [{"type": "text", "text": text}], "isError": True}})
 
     # ---- asking a person -----------------------------------------------------------------
+    def _resolve_ask(self, tool: str, decision: Decision) -> tuple[bool, str]:
+        """A question came up. Autonomy may answer it; otherwise a person does.
+
+        Blocked sites never get here (the guard refuses them), and `strict` questions (Chrome's own
+        pages, local files, a page Tutela cannot identify) are never answered by a grant."""
+        a = self.autonomy
+        if not a.covers(tool, decision.strict):
+            return self._confirm(decision)
+        if a.active():
+            return True, "autonomy: " + a.level
+        if a.needs_grant():
+            with self._ask_lock:                       # one broad question at a time, even with parallel calls
+                if a.active():
+                    return True, "autonomy: session grant"
+                if a.declined:
+                    pass                               # someone said no while this call waited: ask as usual
+                else:
+                    ok, how = self._prompt(
+                        grant_question(a.rules, self.rules.deny),
+                        heading="Let the AI work on its own?", allow_label="Yes, until the end",
+                        title="")
+                    self.journal.write(tool="(autonomy)", decision="approved" if ok else "declined",
+                                       reason=("session grant" + (f", {a.rules.minutes} min" if a.rules.minutes else "")
+                                               if ok else "session grant declined; every action asks again"),
+                                       how=how)
+                    if ok:
+                        a.grant()
+                        self.log("autonomy: the person granted this session")
+                        return True, "autonomy: session grant"
+                    a.decline()
+                    return False, how
+        return self._confirm(decision)
+
     def _confirm(self, decision: Decision) -> tuple[bool, str]:
         question = "\n".join(f"• {q}" for q in decision.questions)
-        mode = self.confirm_mode
         with self._ask_lock:
-            if mode == "deny":
-                return False, "confirm=deny"
-            if mode in ("auto", "elicit") and self.client_can_elicit:
-                reply = self._request(self._to_client, "elicitation/create", {
-                    "message": f"Tutela: an AI agent wants to\n{question}\n\nAllow this once?",
-                    "requestedSchema": {"type": "object",
-                                        "properties": {"allow": {"type": "boolean", "title": "Allow this once",
-                                                                 "default": False}},
-                                        "required": ["allow"]},
-                }, self.rules.timeout)
-                if reply and "result" in reply:
-                    res = reply["result"] or {}
-                    content = res.get("content")
-                    ok = res.get("action") == "accept" and (content is None or bool(content.get("allow")))
-                    return ok, "client: " + ("allowed" if ok else str(res.get("action", "declined")))
-                if reply is None:
-                    return False, "client: no answer"
-                if mode == "elicit":
-                    return False, "client could not ask"
-            if mode in ("auto", "dialog") and ask.dialog_available():
-                return ask.ask_dialog(question, self.rules.timeout)
-            return False, "no way to ask a person"
+            return self._prompt(question, heading=None, allow_label=None,
+                                title=f"an AI agent wants to\n{question}\n\nAllow this once?")
+
+    def _prompt(self, body: str, heading: str | None, allow_label: str | None, title: str) -> tuple[bool, str]:
+        """Ask a person. Caller holds the ask lock. `body` is for the window, `title` for the client."""
+        mode = self.confirm_mode
+        if mode == "deny":
+            return False, "confirm=deny"
+        if mode in ("auto", "elicit") and self.client_can_elicit:
+            message = f"Tutela: {title}" if heading is None else f"Tutela: {body}"
+            reply = self._request(self._to_client, "elicitation/create", {
+                "message": message,
+                "requestedSchema": {"type": "object",
+                                    "properties": {"allow": {"type": "boolean",
+                                                             "title": allow_label or "Allow this once",
+                                                             "default": False}},
+                                    "required": ["allow"]},
+            }, self.rules.timeout)
+            if reply and "result" in reply:
+                res = reply["result"] or {}
+                content = res.get("content")
+                ok = res.get("action") == "accept" and (content is None or bool(content.get("allow")))
+                return ok, "client: " + ("allowed" if ok else str(res.get("action", "declined")))
+            if reply is None:
+                return False, "client: no answer"
+            if mode == "elicit":
+                return False, "client could not ask"
+        if mode in ("auto", "dialog") and ask.dialog_available():
+            return ask.ask_dialog(body, self.rules.timeout, heading, allow_label)
+        return False, "no way to ask a person"

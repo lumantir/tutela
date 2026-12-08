@@ -37,6 +37,7 @@ DEFAULT_ASK_TOOLS = ["evaluate_script", "set_logpoints", "upload_file", "emulate
 FILE_ARGS = ("filePath", "requestFilePath", "responseFilePath", "outputDirPath")
 
 UNKNOWN_CHOICES = ("ask", "allow", "deny")
+AUTONOMY_LEVELS = ("ask", "session", "free")
 
 STARTER = """\
 # Tutela rules: what an AI agent may do in your browser.
@@ -63,11 +64,32 @@ ask_on_file_write = true
 [confirm]
 # How long Tutela waits for an answer. No answer means no.
 timeout = 120
+
+[autonomy]
+# "ask":     every pending action waits for your yes (default).
+# "session": one yes, the first time something needs you, and the AI then works on its own until the
+#            session ends, with no more questions. `tutela stop` takes it back.
+# "free":    no questions at all. Blocked sites stay blocked either way.
+level = "ask"
+# End a session grant after this many minutes (0 = when the session ends).
+minutes = 0
+# Tools that keep asking even when the AI is on its own, e.g. ["upload_file"].
+keep_asking = []
+# Chrome's own pages and local files (chrome://, file://) keep asking unless this is true.
+internal_pages = false
 """
 
 
 class RulesError(ValueError):
     pass
+
+
+@dataclass
+class AutonomyRules:
+    level: str = "ask"
+    minutes: int = 0
+    keep_asking: list[str] = field(default_factory=list)
+    internal_pages: bool = False
 
 
 @dataclass
@@ -80,6 +102,7 @@ class Rules:
     deny_tools: list[str] = field(default_factory=list)
     ask_on_file_write: bool = True
     timeout: float = 120.0
+    autonomy: AutonomyRules = field(default_factory=AutonomyRules)
     source: str = "built-in defaults"
 
     # ---- loading -------------------------------------------------------------------------
@@ -89,7 +112,7 @@ class Rules:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError as exc:
             raise RulesError(f"{source}: {exc}") from None
-        known = {"sites", "tools", "confirm"}
+        known = {"sites", "tools", "confirm", "autonomy"}
         extra = set(data) - known
         if extra:
             raise RulesError(f"{source}: unknown section(s): {', '.join(sorted(extra))}")
@@ -112,6 +135,21 @@ class Rules:
             raise RulesError(f"{source}: confirm.timeout must be a number of seconds") from None
         if r.timeout <= 0:
             raise RulesError(f"{source}: confirm.timeout must be positive")
+        auto = data.get("autonomy", {})
+        extra_keys = set(auto) - {"level", "minutes", "keep_asking", "internal_pages"}
+        if extra_keys:
+            raise RulesError(f"{source}: unknown key(s) in [autonomy]: {', '.join(sorted(extra_keys))}")
+        r.autonomy.level = auto.get("level", "ask")
+        if r.autonomy.level not in AUTONOMY_LEVELS:
+            raise RulesError(f"{source}: autonomy.level must be one of {', '.join(AUTONOMY_LEVELS)}")
+        minutes = auto.get("minutes", 0)
+        if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 0:
+            raise RulesError(f"{source}: autonomy.minutes must be a whole number, 0 or more (0 means until the session ends)")
+        r.autonomy.minutes = minutes
+        r.autonomy.keep_asking = _strings(auto.get("keep_asking", []), "autonomy.keep_asking", source)
+        if not isinstance(auto.get("internal_pages", False), bool):
+            raise RulesError(f"{source}: autonomy.internal_pages must be true or false")
+        r.autonomy.internal_pages = auto.get("internal_pages", False)
         overlap = set(r.allow) & set(r.deny)
         if overlap:
             raise RulesError(f"{source}: a site cannot be both allowed and denied: {', '.join(sorted(overlap))}")
@@ -175,8 +213,25 @@ class Rules:
             f"  Tools hidden from the agent:         {lst(self.deny_tools)}",
             f"  Writing files to your disk:          {'asks you first' if self.ask_on_file_write else 'allowed'}",
             f"  Waiting for an answer:               {int(self.timeout)} s, then no.",
+            "",
+            *self._describe_autonomy(),
         ]
         return "\n".join(lines)
+
+    def _describe_autonomy(self) -> list[str]:
+        a = self.autonomy
+        if a.level == "ask":
+            return ["  Autonomy:                            off. Every pending action asks you."]
+        how = ("works on its own from the start, with no questions" if a.level == "free"
+               else "asks you ONCE, then works on its own until the session ends"
+               + (f" or {a.minutes} minutes pass" if a.minutes else ""))
+        lines = [f"  Autonomy:                            {a.level}. The AI {how}.",
+                 "                                       Blocked sites stay blocked. `tutela stop` takes it back.",
+                 f"  Still asks in autonomy:              {', '.join(a.keep_asking) if a.keep_asking else '(no tool)'}"
+                 + ("" if a.internal_pages else ", chrome:// and file:// pages")]
+        if not self.deny:
+            lines.append("  WARNING: no site is blocked. Anything you are logged into is reachable: add your bank and e-mail to sites.deny.")
+        return lines
 
 
 def home() -> Path:

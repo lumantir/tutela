@@ -8,6 +8,7 @@ ask    -> a person sees exactly what will happen and says yes or no; silence mea
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 
 from .rules import ACT_TOOLS, FILE_ARGS, NAV_TOOLS, READ_TOOLS, Rules
@@ -19,10 +20,19 @@ class Decision:
     reason: str = ""
     questions: list[str] = field(default_factory=list)
     remember_hosts: list[str] = field(default_factory=list)  # approved once per session
+    # A question that no blanket grant answers: Chrome's own pages, local files, a page Tutela
+    # cannot identify (it could be a blocked site). Autonomy still asks about these.
+    strict: bool = False
 
     @property
     def question(self) -> str:
         return "\n".join(self.questions)
+
+    @property
+    def labels(self) -> list[str]:
+        """What was asked, without the words in it: the text after the first colon (code, URLs
+        with query strings, file paths) is yours and is not kept in the journal."""
+        return [re.split(r":\s", q, maxsplit=1)[0].strip() for q in self.questions]
 
 
 class Guard:
@@ -40,6 +50,7 @@ class Guard:
 
         asks: list[str] = []
         remember: list[str] = []
+        strict = False
 
         # 1. The page this call acts on.
         if "pageId" in args and tool != "list_pages":
@@ -57,6 +68,8 @@ class Guard:
             acting = (tool in ACT_TOOLS or tool in r.ask_tools or tool == "navigate_page"
                       or tool not in READ_TOOLS | NAV_TOOLS)
             if acting and rule != "deny":
+                if page_url is None or r.site_of(url)[0] == "other":
+                    strict = True
                 if rule == "ask":
                     asks.append(f"act on {where}: {_summary(tool, args)}")
                 elif rule == "unknown":
@@ -79,6 +92,7 @@ class Guard:
             if kind == "other":
                 # chrome://, file:// and the like: never on any list, always a person's call.
                 asks.append(f"open {where}")
+                strict = True
             elif rule == "deny":
                 return Decision("deny", f"{where} is on a blocked site")
             elif rule == "ask":
@@ -109,7 +123,7 @@ class Guard:
                 if a not in seen:
                     seen.add(a)
                     unique.append(a)
-            return Decision("ask", "needs a person", unique, [h for h in remember if h])
+            return Decision("ask", "needs a person", unique, [h for h in remember if h], strict)
         return Decision("allow")
 
     def approved(self, decision: Decision) -> None:
